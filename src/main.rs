@@ -1,25 +1,28 @@
 use clap::Parser;
 
 use std::{
-    io::stdin,
-    path::{PathBuf, Path},
     collections::VecDeque,
+    path::PathBuf,
     sync::{Arc, Mutex},
-    thread
+    thread,
 };
 
-use crate::video_job::{JobStatus, VideoJob, process_job};
+use crate::video_job::process_job;
 
 mod scanner;
 mod video_job;
 mod ffmpeg;
 mod whisper;
 
+const MODEL_DIRECTORY: &str = "bin/models";
+
 #[derive(Parser)]
 #[command(name = "cap", version, about = "Batch video captioning CLI")]
 struct Args {
     input: PathBuf,
     output: PathBuf,
+    #[arg(long, default_value = "large-v3", value_name = "NAME")]
+    model: String,
     #[arg(long, default_value_t = 2)]
     jobs: usize
 }
@@ -37,11 +40,27 @@ fn main() -> std::io::Result<()> {
 
     let args = Args::parse();
 
+    if args.model.is_empty()
+        || !args
+            .model
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_' | '.'))
+    {
+        eprintln!("Invalid model name: {}", args.model);
+        eprintln!("Use a model name such as `large-v3-turbo` or `tiny.en`.");
+        return Ok(());
+    }
+
+    let chosen_model = PathBuf::from(MODEL_DIRECTORY)
+        .join(format!("ggml-{}.bin", args.model));
+    if !chosen_model.is_file() {
+        eprintln!("Whisper model not found: {}", chosen_model.display());
+        return Ok(());
+    }
+
     let jobs = scanner::scan_directory(args.input, args.output)?;
 
     println!("Found {} videos:", jobs.len());
-
-    let chosen_model = Path::new("testing/models/ggml-large-v3-turbo.bin");
 
     let queue = Arc::new(Mutex::new(VecDeque::from(jobs)));
     let worker_count = args.jobs.max(1).min(
@@ -53,7 +72,7 @@ fn main() -> std::io::Result<()> {
 
         for _ in 0..worker_count {
             let queue = Arc::clone(&queue);
-            let model = chosen_model;
+            let model = &chosen_model;
 
             handles.push(scope.spawn(move || {
                 let mut outcomes = Vec::new();
