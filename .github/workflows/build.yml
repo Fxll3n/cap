@@ -1,0 +1,47 @@
+name: Build CLI
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.platform }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: Linux x86_64
+            runner: ubuntu-latest
+            binary: target/release/cap
+            artifact: cap-linux-x86_64
+          - platform: macOS
+            runner: macos-latest
+            binary: target/release/cap
+            artifact: cap-macos
+          - platform: Windows x86_64
+            runner: windows-latest
+            binary: target/release/cap.exe
+            artifact: cap-windows-x86_64
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build release binary
+        run: cargo build --locked --release
+
+      - name: Upload binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.binary }}
+          if-no-files-found: error
