@@ -18,7 +18,7 @@ const MODEL_DIRECTORY: &str = "bin/models";
 struct Args {
     input: PathBuf,
     output: PathBuf,
-    #[arg(long, default_value = "large-v3", value_name = "NAME")]
+    #[arg(long, default_value = "ggml-base.en.bin", value_name = "NAME")]
     model: String,
     #[arg(long, default_value_t = 2)]
     jobs: usize
@@ -53,7 +53,7 @@ fn main() -> std::io::Result<()> {
         .to_path_buf();
 
     let chosen_model = exe_dir.join(PathBuf::from(MODEL_DIRECTORY)
-        .join(format!("ggml-{}.bin", args.model)));
+        .join(args.model));
     if !chosen_model.is_file() {
         eprintln!("Whisper model not found: {}", chosen_model.display());
         return Ok(());
