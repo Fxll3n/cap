@@ -1,10 +1,7 @@
 use clap::Parser;
 
 use std::{
-    collections::VecDeque,
-    path::PathBuf,
-    sync::{Arc, Mutex},
-    thread,
+    collections::VecDeque, path::PathBuf, sync::{Arc, Mutex}, thread, io::{Error, ErrorKind}
 };
 
 use crate::video_job::process_job;
@@ -50,9 +47,13 @@ fn main() -> std::io::Result<()> {
         eprintln!("Use a model name such as `large-v3-turbo` or `tiny.en`.");
         return Ok(());
     }
+    let exe_dir = std::env::current_exe()?
+        .parent()
+        .ok_or_else(|| Error::new(ErrorKind::NotFound, "Failed to get directory."))?
+        .to_path_buf();
 
-    let chosen_model = PathBuf::from(MODEL_DIRECTORY)
-        .join(format!("ggml-{}.bin", args.model));
+    let chosen_model = exe_dir.join(PathBuf::from(MODEL_DIRECTORY)
+        .join(format!("ggml-{}.bin", args.model)));
     if !chosen_model.is_file() {
         eprintln!("Whisper model not found: {}", chosen_model.display());
         return Ok(());
