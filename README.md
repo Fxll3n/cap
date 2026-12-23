@@ -1,6 +1,7 @@
 # cap
 
 `cap` creates captioned videos by transcribing audio with Whisper and burning the subtitles into each video.
+Built with Rust by a beginner.
 
 ## Requirements
 
