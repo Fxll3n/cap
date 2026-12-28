@@ -1,4 +1,4 @@
-use clap::Parser;
+use clap::{Parser, Subcommand};
 
 use std::{
     collections::VecDeque, path::PathBuf, sync::{Arc, Mutex}, thread, io::{Error, ErrorKind}
@@ -10,32 +10,60 @@ mod scanner;
 mod video_job;
 mod ffmpeg;
 mod whisper;
+mod subtitles;
+mod burn;
 
 const MODEL_DIRECTORY: &str = "bin/models";
 
 #[derive(Parser)]
-#[command(name = "cap", version, about = "Batch video captioning CLI")]
+#[command(
+    name = "cap",
+    version,
+    about = "Batch video captioning CLI",
+    subcommand_negates_reqs = true
+)]
 struct Args {
-    input: PathBuf,
-    output: PathBuf,
+    #[command(subcommand)]
+    command: Option<Command>,
+    #[arg(required = true)]
+    input: Option<PathBuf>,
+    #[arg(required = true)]
+    output: Option<PathBuf>,
     #[arg(long, default_value = "ggml-base.en.bin", value_name = "NAME")]
     model: String,
-    #[arg(long, default_value_t = 2)]
+    #[arg(long, default_value_t = 2, global = true)]
     jobs: usize
 }
 
+#[derive(Subcommand)]
+enum Command {
+    /// Burn SRT files into a video or a folder of videos
+    Burn {
+        /// Video file or folder of videos
+        video: PathBuf,
+        /// SRT file or folder of matching SRT files
+        subtitles: PathBuf,
+        /// Output file, or output folder for multiple videos
+        output: PathBuf,
+    },
+}
+
 fn main() -> std::io::Result<()> {
+    let args = Args::parse();
+
     if !ffmpeg::is_installed() {
         eprintln!("FFmpeg is not installed or could not be executed.");
         return Ok(());
+    }
+
+    if let Some(Command::Burn { video, subtitles, output }) = args.command {
+        return burn::run(&video, &subtitles, &output, args.jobs);
     }
 
     if !whisper::is_installed() {
         eprintln!("Whisper-cli is not installed or could not be executed.");
         return Ok(());
     }
-
-    let args = Args::parse();
 
     if args.model.is_empty()
         || !args
@@ -59,7 +87,10 @@ fn main() -> std::io::Result<()> {
         return Ok(());
     }
 
-    let jobs = scanner::scan_directory(args.input, args.output)?;
+    let jobs = scanner::scan_directory(
+        args.input.expect("input is required for batch processing"),
+        args.output.expect("output is required for batch processing"),
+    )?;
 
     println!("Found {} videos:", jobs.len());
 
