@@ -1,6 +1,6 @@
 use std::path::{PathBuf, Path};
 
-use crate::{ffmpeg,whisper};
+use crate::{ffmpeg, subtitles, whisper};
 
 pub struct VideoJob {
     pub input: PathBuf,
@@ -43,6 +43,11 @@ pub fn process_job(mut job: VideoJob, model: &Path) -> Result<PathBuf, String> {
         job.status = JobStatus::Failed;
         return Err(format!("Transcription failed: {}", job.input.display()));
     }
+
+    let silences = ffmpeg::detect_silences(&job.audio)
+        .map_err(|e| format!("Could not detect silence in {}: {e}", input.display()))?;
+    subtitles::remove_silent_spans(&job.subtitles, &silences)
+        .map_err(|e| format!("Could not adjust subtitles for {}: {e}", input.display()))?;
 
     // Burn subtitles
     job.status = JobStatus::BurningCaption;

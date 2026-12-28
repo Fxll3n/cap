@@ -1,11 +1,18 @@
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use crate::video_job::{JobStatus, VideoJob};
 
 const VIDEO_EXTENSIONS: &[&str] = &[
     "mp4", "mkv", "mov", "avi", "webm", "m4v",
 ];
+
+pub fn is_video_file(path: &Path) -> bool {
+    path.is_file()
+        && path.extension()
+            .and_then(|ext| ext.to_str())
+            .is_some_and(|ext| VIDEO_EXTENSIONS.iter().any(|video| ext.eq_ignore_ascii_case(video)))
+}
 
 pub fn scan_directory(input: PathBuf, output: PathBuf) -> std::io::Result<Vec<VideoJob>> {
     let mut jobs = Vec::new();
