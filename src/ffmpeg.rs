@@ -1,7 +1,5 @@
 use std::{
-    io,
-    path::Path,
-    process::{Command, ExitStatus},
+    io, os::raw, path::Path, process::{Command, ExitStatus},
 };
 
 pub fn is_installed() -> bool {
@@ -26,13 +24,13 @@ pub fn extract_audio(input: &Path, output: &Path) -> io::Result<ExitStatus> {
 
 pub fn burn_subtitles(video: &Path, subtitles: &Path, output: &Path) -> io::Result<ExitStatus> {
     let subtitles = subtitles.canonicalize()?;
+    let raw_path = subtitles.to_string_lossy();
 
-    let escaped = subtitles
-        .to_string_lossy()
-        .replace('\\', "\\\\\\\\")
-        .replace(':', "\\\\:")
-        .replace('\'', "'\\\\''")
-        .replace(',', "\\\\,");
+    let clean_path = raw_path.strip_prefix(r"\\?\").unwrap_or(&raw_path);
+
+    let escaped = clean_path
+        .replace("\\", "/")
+        .replace("\'", r"\''");
 
     let filter = format!("subtitles=filename='{escaped}'");
 
